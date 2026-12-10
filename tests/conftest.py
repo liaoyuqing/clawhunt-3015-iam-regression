@@ -35,6 +35,7 @@ else:
     os.environ.pop("VF_DB_SCHEMA", None)
 
 from app import seed  # noqa: E402
+from tests.support import TEST_GATEWAY_TOKEN  # noqa: E402
 from app.db import make_engine  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.settings import Settings  # noqa: E402
@@ -67,7 +68,10 @@ def settings() -> Settings:
         database_url=TEST_URL,
         db_schema=TEST_SCHEMA,
         role_matrix_path=REPO_ROOT / "role_matrix.yml",
+        # 测试显式打开联调模式；生产默认是 gateway，需额外 X-Gateway-Token。
         auth_mode="dev_headers",
+        allow_dev_headers=True,
+        gateway_token=TEST_GATEWAY_TOKEN,
         enable_probe_route=True,
     )
 
@@ -120,12 +124,20 @@ def app_factory(settings: Settings, engine: Engine) -> Iterator[Callable[..., tu
         matrix_path: Path | None = None,
         enable_probe_route: bool = True,
         auth_mode: str = "dev_headers",
+        gateway_token: str | None = None,
+        app_env: str | None = None,
+        allow_dev_headers: bool | None = None,
     ) -> tuple:
         custom = replace(
             settings,
             role_matrix_path=matrix_path or settings.role_matrix_path,
             enable_probe_route=enable_probe_route,
             auth_mode=auth_mode,
+            gateway_token=settings.gateway_token if gateway_token is None else gateway_token,
+            app_env=settings.app_env if app_env is None else app_env,
+            allow_dev_headers=(
+                settings.allow_dev_headers if allow_dev_headers is None else allow_dev_headers
+            ),
         )
         application = create_app(custom, engine=engine)
         with application.state.session_factory() as session:

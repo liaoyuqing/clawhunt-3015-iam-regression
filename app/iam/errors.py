@@ -1,4 +1,8 @@
-"""IAM 错误。响应体固定带 error 字段，测试按 error/permission_denied 断言。"""
+"""IAM 错误。
+
+403 的响应体固定收敛为 {error, code, reason}：不返回角色、会所、范围等内部诊断，
+避免把“谁在哪个会所有什么角色”回给调用方；诊断信息只进服务端日志。
+"""
 
 from __future__ import annotations
 
@@ -51,6 +55,15 @@ class SiteContextRequired(IamError):
 class PermissionDenied(IamError):
     status_code = 403
     error_code = "permission_denied"
+
+    def to_body(self) -> dict[str, object]:
+        """只回 error / code / reason；roles、site、message 一律不出口。"""
+        body: dict[str, object] = {"error": self.error_code}
+        if self.code is not None:
+            body["code"] = self.code
+        if self.reason is not None:
+            body["reason"] = self.reason
+        return body
 
 
 class UnknownPermission(IamError):

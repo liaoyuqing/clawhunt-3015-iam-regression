@@ -41,6 +41,9 @@ DENIED: tuple[str, ...] = (
 
 PROBE = "/__probe__"
 
+# 测试专用网关令牌：只是夹具常量，生产令牌从 VF_GATEWAY_TOKEN 读取，二者无关。
+TEST_GATEWAY_TOKEN = "test-gateway-token-not-a-real-secret"
+
 
 def headers(ids: Any, user: str = "test_user", site: str = "site_a") -> dict[str, str]:
     return {
@@ -107,4 +110,11 @@ def assert_denied(response: Response, *, code: str, site: str, role: str = ROLE)
     assert body.get("code") == code, (
         f"角色={role} 站点={site} 期望回显 code={code} 实际={body.get('code')!r}"
     )
+    # r3：403 只回 error/code/reason，角色、会所、范围、message 都不许出口。
+    unexpected = set(body) - {"error", "code", "reason"}
+    assert not unexpected, (
+        f"角色={role} 站点={site} 权限点={code} 403 响应体只允许 error/code/reason，"
+        f"多出字段={sorted(unexpected)} 响应体={response.text[:300]}"
+    )
+    assert "records" not in body, f"403 响应体不得携带记录：{response.text[:300]}"
     return body

@@ -16,6 +16,7 @@ from .matrix import Grant, RoleMatrix, merge_grant
 
 USER_HEADER = "X-User-Id"
 SITE_HEADER = "X-Site-Id"
+GATEWAY_HEADER = "X-Gateway-Token"
 
 
 @dataclass(frozen=True)

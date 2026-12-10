@@ -89,6 +89,8 @@ def uvicorn_smoke(env: dict[str, str]) -> None:
     import httpx
 
     port = os.getenv("VF_SMOKE_PORT", "8137")
+    # 冒烟走身份头联调形态：必须显式打开 dev_headers。生产默认 gateway，需额外 X-Gateway-Token。
+    server_env = {**env, "VF_AUTH_MODE": "dev_headers", "VF_ALLOW_DEV_HEADERS": "1"}
     server = subprocess.Popen(
         [PY, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", port],
         cwd=ROOT,
@@ -97,7 +99,7 @@ def uvicorn_smoke(env: dict[str, str]) -> None:
         text=True,
         encoding="utf-8",
         errors="replace",
-        env=env,
+        env=server_env,
     )
     base_url = f"http://127.0.0.1:{port}"
     ready = False
@@ -108,7 +110,9 @@ def uvicorn_smoke(env: dict[str, str]) -> None:
                 break
         except httpx.HTTPError:
             time.sleep(0.5)
-    smoke_code, smoke_output = run(["scripts/smoke_check.py"], env={**env, "VF_BASE_URL": base_url})
+    smoke_code, smoke_output = run(
+        ["scripts/smoke_check.py"], env={**server_env, "VF_BASE_URL": base_url}
+    )
     server.terminate()
     try:
         server_output = server.communicate(timeout=15)[0]

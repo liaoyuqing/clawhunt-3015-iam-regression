@@ -129,9 +129,11 @@ def test_assign_probe_returns_403_with_permission_denied(client, ids):
     """opp.assign 探针 403，且响应体 error 精确等于 permission_denied。"""
     response = client.get(f"{PROBE}/opp.assign", headers=headers(ids))
     body = assert_denied(response, code="opp.assign", site="CLUB-A")
-    assert body["error"] == "permission_denied"
-    assert body["reason"] == "not_granted"
-    assert body["roles"] == [ROLE]
+    assert body == {
+        "error": "permission_denied",
+        "code": "opp.assign",
+        "reason": "not_granted",
+    }, f"403 响应体应精确收敛为 error/code/reason，实际={body}"
 
 
 @pytest.mark.ac

@@ -118,6 +118,7 @@ def test_site_outside_the_org_is_403_unknown_site(client, ids):
     body = response.json()
     assert body["error"] == "permission_denied"
     assert body["reason"] == "unknown_site", f"期望 reason=unknown_site 实际={body.get('reason')!r}"
+    assert set(body) == {"error", "reason"}, f"unknown_site 也只回 error/reason，实际={body}"
 
 
 def test_user_without_any_binding_is_denied_with_reason(client, ids):
@@ -205,7 +206,11 @@ def test_other_role_is_judged_by_its_own_grants(client, ids):
     """对照组：集团级 member_staff 拿不到 opp.demand.read，但能读基础会员档案。"""
     denied = client.get(f"{PROBE}/opp.demand.read", headers=headers(ids, user="staff_user"))
     body = assert_denied(denied, code="opp.demand.read", site="CLUB-A", role="member_staff")
-    assert body["roles"] == ["member_staff"]
+    assert body == {
+        "error": "permission_denied",
+        "code": "opp.demand.read",
+        "reason": "not_granted",
+    }, f"对照组 403 也不回显角色，实际={body}"
     allowed = client.get(f"{PROBE}/crm.member.read_basic/records", headers=headers(ids, user="staff_user"))
     assert allowed.status_code == 200, allowed.text
     assert allowed.json()["count"] == 9

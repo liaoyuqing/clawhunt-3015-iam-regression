@@ -1,24 +1,27 @@
 $ python -m pytest -q -rA   # exit=0
-........................................................................ [ 78%]
-....................                                                     [100%]
+........................................................................ [ 75%]
+.......................                                                  [100%]
 =================================== PASSES ====================================
-______________ test_matrix_grants_match_the_required_allow_list _______________
+___________________ test_gateway_mode_rejects_missing_token ___________________
 ---------------------------- Captured stderr setup ----------------------------
 INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
 INFO  [alembic.runtime.migration] Will assume transactional DDL.
 INFO  [alembic.runtime.migration] Running upgrade  -> 0001_iam_core, IAM 核心表：集团、会所、账号、角色、角色授权、用户-角色-站点绑定、探针记录。
 ============================ slowest 10 durations =============================
-3.31s setup    tests/test_iam_contract.py::test_matrix_grants_match_the_required_allow_list
-2.83s call     tests/test_iam_contract.py::test_seed_is_idempotent
-1.16s call     tests/test_suite_sensitivity.py::test_granting_opp_assign_flips_both_probe_and_real_route
-1.10s call     tests/test_suite_sensitivity.py::test_removing_demand_read_makes_the_allow_case_fail
-0.92s call     tests/test_suite_sensitivity.py::test_broadening_match_write_to_site_lets_peer_record_be_patched
-0.88s call     tests/test_suite_sensitivity.py::test_broadening_event_read_to_org_changes_the_record_set
-0.69s setup    tests/test_role_opportunity_manager.py::test_site_b_user_still_has_the_role_at_b[ai.assistant.use|self]
-0.65s setup    tests/test_iam_contract.py::test_real_write_route_enforces_self_scope
-0.63s call     tests/test_iam_contract.py::test_real_write_route_enforces_self_scope
-0.63s setup    tests/test_iam_contract.py::test_db_mirror_matches_matrix
+3.29s setup    tests/test_auth_gateway.py::test_gateway_mode_rejects_missing_token
+2.65s call     tests/test_iam_contract.py::test_seed_is_idempotent
+1.18s call     tests/test_auth_gateway.py::test_gateway_mode_rejects_wrong_token
+1.15s call     tests/test_suite_sensitivity.py::test_granting_opp_assign_flips_both_probe_and_real_route
+1.08s call     tests/test_auth_gateway.py::test_gateway_mode_rejects_missing_token
+1.01s call     tests/test_suite_sensitivity.py::test_removing_demand_read_makes_the_allow_case_fail
+0.89s setup    tests/test_role_opportunity_manager.py::test_denied_permission_blocks_records_probe[crm.member.write]
+0.87s call     tests/test_suite_sensitivity.py::test_broadening_match_write_to_site_lets_peer_record_be_patched
+0.87s call     tests/test_suite_sensitivity.py::test_broadening_event_read_to_org_changes_the_record_set
+0.81s setup    tests/test_role_opportunity_manager.py::test_denied_permission_blocks_records_probe[lead.prospect.write]
 =========================== short test summary info ===========================
+PASSED tests/test_auth_gateway.py::test_gateway_mode_rejects_missing_token
+PASSED tests/test_auth_gateway.py::test_gateway_mode_rejects_wrong_token
+PASSED tests/test_auth_gateway.py::test_production_rejects_dev_headers_at_startup
 PASSED tests/test_iam_contract.py::test_matrix_grants_match_the_required_allow_list
 PASSED tests/test_iam_contract.py::test_every_denied_code_is_registered_but_not_granted
 PASSED tests/test_iam_contract.py::test_no_granted_code_is_a_prefix_of_a_denied_code
@@ -111,4 +114,4 @@ PASSED tests/test_suite_sensitivity.py::test_broadening_event_read_to_org_change
 PASSED tests/test_suite_sensitivity.py::test_broadening_match_write_to_site_lets_peer_record_be_patched
 PASSED tests/test_suite_sensitivity.py::test_removing_demand_read_makes_the_allow_case_fail
 PASSED tests/test_suite_sensitivity.py::test_tampered_matrix_is_the_one_actually_loaded
-92 passed in 85.33s (0:01:25)
+95 passed in 86.09s (0:01:26)

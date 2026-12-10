@@ -50,7 +50,7 @@ PostgreSQL 16.16（目标库已确认 `vector 0.8.7` 可用）。
 
 ## 2.1 一条命令自检（只需 Docker）
 
-`bash scripts/selftest.sh` 一条命令复跑 92 条用例，只需 Docker。
+`bash scripts/selftest.sh` 一条命令复跑 95 条用例，只需 Docker。
 
 ```bash
 bash scripts/selftest.sh
@@ -65,7 +65,7 @@ bash scripts/selftest.sh
 > 不是任何真实凭据；正式环境仍然只从 `VF_DATABASE_URL` 读连接串。
 > 本机 Docker 引擎（WSL2 后端）无法启动（`com.docker.service` 未运行且无管理员权限），因此容器路径以
 > `bash -n` + `docker compose config` 验证；同一脚本用 `VF_SELFTEST_DATABASE_URL` 指向真实 PostgreSQL 16.16
-> 完整跑通（迁移 → 种子 → 92 条用例，日志见 `docs/checks/selftest.log`）。有 Docker 的机器上去掉该变量即走容器路径。
+> 完整跑通（迁移 → 种子 → 95 条用例，日志见 `docs/checks/selftest.log`）。有 Docker 的机器上去掉该变量即走容器路径。
 
 环境里已有 PostgreSQL（CI service、已有实例）时，跳过容器：
 
@@ -80,12 +80,20 @@ VF_SELFTEST_DATABASE_URL='postgresql+psycopg://<user>:<password>@<host>:<port>/<
 | `VF_DATABASE_URL` | 是 | 形如 `postgresql+psycopg://<user>:<password>@<host>:<port>/<db>`；缺省回退到本地 sqlite 文件 |
 | `VF_DB_SCHEMA` | 建议 | 业务表所在 schema，默认 `vf3015`；只建/只删这个 schema，绝不动 `public` |
 | `VF_ROLE_MATRIX` | 否 | 矩阵文件路径，默认仓库根 `role_matrix.yml` |
-| `VF_AUTH_MODE` | 否 | 默认 `dev_headers`；设为其他值后所有请求一律 401（生产应由网关注入身份） |
+| `VF_AUTH_MODE` | 否 | 默认 `gateway`；可选 `dev_headers`（必须同时设置 `VF_ALLOW_DEV_HEADERS=1`） |
+| `VF_GATEWAY_TOKEN` | gateway 模式必填 | 网关令牌；与请求头 `X-Gateway-Token` 常量时间比较。留空时服务端能启动但所有请求 401（`gateway_token_not_configured`） |
+| `VF_ALLOW_DEV_HEADERS` | 否 | 默认 `0`；设为 `1` 才允许 `dev_headers` 直接信任身份头。`VF_APP_ENV=production` 时设置它会直接启动失败 |
+| `VF_APP_ENV` | 否 | 默认 `local`；`production` 下禁止 `dev_headers` |
 | `VF_ENABLE_PROBE` | 否 | 默认 `1`；生产建议 `0` 关闭 `/__probe__` |
 | `VF_SQL_ECHO` | 否 | 默认 `0`；`1` 打印 SQL |
 | `VF_TEST_DATABASE_URL` / `VF_TEST_DB_SCHEMA` | 否 | 测试专用覆盖；未设置时回退到上面前两项 |
 
-`dev_headers` 模式下身份由两个请求头表达：`X-User-Id`（用户 UUID）与 `X-Site-Id`（当前会所 UUID）。
+认证默认是 **gateway**：身份由 `X-User-Id`（用户 UUID）与 `X-Site-Id`（当前会所 UUID）表达，但这两个头只被当作“网关注入的身份”，
+调用方还必须带 `X-Gateway-Token`，与 `VF_GATEWAY_TOKEN` 用 `hmac.compare_digest` 比较；缺失、错误、服务端未配置三种情况一律 401，
+错误码分别是 `gateway_token_missing` / `gateway_token_invalid` / `gateway_token_not_configured`，响应体不回显任何令牌。
+
+`dev_headers` 是显式的联调开关：只有 `VF_AUTH_MODE=dev_headers` 且 `VF_ALLOW_DEV_HEADERS=1` 才生效；
+若 `VF_APP_ENV=production` 仍设置该开关，`Settings` 在构造时直接 `ValueError`，应用起不来（`tests/test_auth_gateway.py` 有断言）。
 
 ## 4. 迁移、种子、启动
 
@@ -153,7 +161,7 @@ python scripts/gen_evidence.py
 `crm.member.read_basic` 与 `crm.member.read` 只差后缀：判定按权限点**全等**匹配，
 `test_no_granted_code_is_a_prefix_of_a_denied_code` 专门守住“不做前缀匹配”。
 
-## 7. 用例清单（92 条）
+## 7. 用例清单（95 条）
 
 ### 7.1 `tests/test_role_opportunity_manager.py`（45 条，对应 AC1–AC4）
 
@@ -193,6 +201,14 @@ PATCH 只读权限 405、PATCH 不存在记录 404、软删记录不可见、sit
 | `test_allowed_permission_succeeds_on_its_own_endpoint[<code>|<scope>]` | 7 | 每个允许项各走一条非 records 端点：`GET /api/v1/demands`（9 条/org）、`PATCH /api/v1/demands/{本人}`（标题生效）、`GET /api/v1/opportunities/mine`（3 条/self）、`GET /api/v1/iam/whoami`（CLUB-A/角色列表）；`crm.member.read_basic`、`kb.article.read`、`ai.assistant.use` 本单没有业务接口，走 `/__probe__/<code>`，并额外用 `whoami` 校验 grant 存在且范围一致 |
 | `test_denied_permission_records_endpoint_is_403[<code>]` | 12 | 12 个禁止项在 `/__probe__/<code>/records` 逐条显式断言 `status_code == 403`（不是 404/405），`error=permission_denied`、`reason=not_granted`、响应体不含 records |
 
+## 7.5 `tests/test_auth_gateway.py`（3 条，r3 认证与 403 收敛）
+
+| 用例 | 断言 |
+| --- | --- |
+| `test_gateway_mode_rejects_missing_token` | 缺 `X-Gateway-Token` → 401 `unauthenticated` / `gateway_token_missing`，且补上正确令牌同一请求 200（证明 401 不是端点坏了） |
+| `test_gateway_mode_rejects_wrong_token` | 错误令牌 → 401 `gateway_token_invalid`；服务端未配置令牌 → 401 `gateway_token_not_configured`；响应体不回显任何一方令牌 |
+| `test_production_rejects_dev_headers_at_startup` | `VF_APP_ENV=production` + `dev_headers` → 构造 `Settings` 即 `ValueError`；未显式开启 `VF_ALLOW_DEV_HEADERS` 同样拒绝；生产 + gateway 可正常构造 |
+
 ## 8. 实际运行结果（2026-12-10，日志见 `docs/checks/`）
 
 | 命令 | 结果 | 日志 |
@@ -201,20 +217,21 @@ PATCH 只读权限 405、PATCH 不存在记录 404、软删记录不可见、sit
 | `python -m alembic upgrade head` | exit 0，`0001_iam_core (head)` | `docs/checks/alembic.log` |
 | `python -m alembic check` | `No new upgrade operations detected.` | `docs/checks/alembic.log` |
 | `python -m app.seed` | exit 0，records=9 / users=5 / grants=11 | `docs/checks/seed.log` |
-| `python -m pytest -q` | **92 passed in 89.37s**（远程 PG16） | `docs/checks/pytest-q.log` |
-| `python -m pytest -q -rA` | 92 passed in 85.33s（逐条 PASSED 清单） | `docs/checks/pytest-rA.log` |
-| JUnit XML | `tests=92 failures=0 errors=0 time=89.377` | `docs/checks/junit.xml` |
+| `python -m pytest -q` | **95 passed in 88.00s**（远程 PG16） | `docs/checks/pytest-q.log` |
+| `python -m pytest -q -rA` | 95 passed in 86.09s（逐条 PASSED 清单） | `docs/checks/pytest-rA.log` |
+| JUnit XML | `tests=95 failures=0 errors=0 time=88.009` | `docs/checks/junit.xml` |
 | uvicorn 启动 + `scripts/smoke_check.py` | healthz 200、demand.read 200（9 条）、opp.assign 403 | `docs/checks/uvicorn-smoke.log` |
 | `python scripts/pg_info.py` | PostgreSQL 16.16，`vector 0.8.7` 可用 | `docs/checks/pg-server.log` |
-| `bash scripts/selftest.sh`（外部库模式） | 迁移 → 种子 → **92 passed in 93.28s** → 收尾 | `docs/checks/selftest.log` |
+| `bash scripts/selftest.sh`（外部库模式） | 迁移 → 种子 → **95 passed in 88.62s** → 收尾 | `docs/checks/selftest.log` |
 
 以上日志由 `scripts/gen_evidence.py` 真实跑出；其中数据库连接串经 `app.settings.redact_url` 处理，
 只保留数据库名，用户名、口令、主机地址均不落盘。仓库内不存在任何口令、令牌或数据库地址字面量。
 
 ## 9. 与其他工单的对接点（依赖一律用桩，本单不实现业务域）
 
-- **认证/网关**：本单用 `X-User-Id` / `X-Site-Id` 头模拟网关注入身份；接入统一登录后把 `get_principal` 换成
-  从会话/令牌解析用户，其余判定与数据范围代码不变（`VF_AUTH_MODE` 非 `dev_headers` 时当前实现一律 401，属刻意的安全默认）。
+- **认证/网关**：默认 `gateway` 模式已经把“信任身份头”这件事挡在网关令牌之后（`X-Gateway-Token` 与 `VF_GATEWAY_TOKEN`
+  常量时间比较，缺失/错误/未配置一律 401）；接入统一登录后只需把 `get_principal` 里的身份解析换成从会话/令牌取用户，
+  判定与数据范围代码不动。`dev_headers` 只作为联调开关，生产环境设置即启动失败。
 - **CRM / 线索 / 活动 / 驾驶舱 / 系统配置**：这 12 个禁止项本单只提供权限点契约与反向断言，真实接口由对应工单实现；
   它们接入时把 `Depends(require_permission("<code>"))` 加到自己的路由上即可复用同一判定与错误体。
 - **商机流转（opp.assign）**：本单给出 403 契约与真实路由桩 `POST /api/v1/opportunities/{id}/assign`，
@@ -227,5 +244,7 @@ PATCH 只读权限 405、PATCH 不存在记录 404、软删记录不可见、sit
 
 - 种子数据与探针记录都是虚构的；记录字段只保留回归需要的键，不代表真实业务表结构。
 - 参数化失败信息统一打印角色、站点、权限点、范围、期望码、实际码与响应体（`tests/support.py::assert_status`）。
-- 测试依赖网络可达的 PostgreSQL；远程库串行往返较慢（92 条约 85–95s），本地库会明显更快。
-- `dev_headers` 认证仅用于联调与回归，不能直接用于生产。
+- 测试依赖网络可达的 PostgreSQL；远程库串行往返较慢（95 条约 85–95s），本地库会明显更快。
+- `dev_headers` 认证仅用于联调与回归：需要显式 `VF_ALLOW_DEV_HEADERS=1`，且 `VF_APP_ENV=production` 下直接启动失败。
+- 403 响应体固定为 `{error, code, reason}` 三个字段，不回显角色、会所、范围或 message；诊断信息只留在服务端日志。
+- 网关令牌只做“共享密钥”级别的调用方认证，不等于用户级 SSO；用户身份仍由网关透传并需网关侧保证不被伪造。

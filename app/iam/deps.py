@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 from dataclasses import dataclass
 from typing import Callable
 
@@ -11,7 +12,13 @@ from sqlalchemy.orm import Session
 from ..db import get_session
 from .errors import PermissionDenied, UnknownPermission, Unauthenticated
 from .matrix import Grant
-from .principal import SITE_HEADER, USER_HEADER, Principal, resolve_principal
+from .principal import (
+    GATEWAY_HEADER,
+    SITE_HEADER,
+    USER_HEADER,
+    Principal,
+    resolve_principal,
+)
 
 
 @dataclass(frozen=True)
@@ -36,14 +43,48 @@ def permission_context(principal: Principal, code: str) -> PermissionContext:
     )
 
 
+def _verify_gateway_token(request: Request) -> None:
+    """网关模式：身份头之外必须带 X-Gateway-Token，与配置值常量时间比较。
+
+    服务端未配置令牌时一律 401（不因“没配就放行”退化成公开接口）；错误码只说明
+    缺令牌 / 令牌不符 / 服务端未配置，不回显任何一方令牌内容。
+    """
+    settings = request.app.state.settings
+    expected = settings.gateway_token
+    presented = request.headers.get(GATEWAY_HEADER, "")
+    if not expected:
+        raise Unauthenticated(
+            "gateway token is not configured on the server",
+            reason="gateway_token_not_configured",
+        )
+    if not presented:
+        raise Unauthenticated(
+            f"missing header {GATEWAY_HEADER}",
+            reason="gateway_token_missing",
+        )
+    if not hmac.compare_digest(presented, expected):
+        raise Unauthenticated(
+            f"header {GATEWAY_HEADER} does not match the configured gateway token",
+            reason="gateway_token_invalid",
+        )
+
+
 def get_principal(
     request: Request,
     session: Session = Depends(get_session),
 ) -> Principal:
     settings = request.app.state.settings
-    if settings.auth_mode != "dev_headers":
+    if settings.auth_mode == "gateway":
+        _verify_gateway_token(request)
+    elif settings.auth_mode == "dev_headers":
+        # 双保险：配置层已要求 VF_ALLOW_DEV_HEADERS=1，这里再拒一次绕过配置构造的应用。
+        if not settings.allow_dev_headers:
+            raise Unauthenticated(
+                "identity headers are disabled: dev_headers requires VF_ALLOW_DEV_HEADERS=1"
+            )
+    else:
         raise Unauthenticated(
-            f"identity headers are disabled (auth_mode={settings.auth_mode})"
+            f"unsupported auth_mode: {settings.auth_mode!r}"
         )
     return resolve_principal(
         session,

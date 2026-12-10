@@ -2,7 +2,7 @@
 
 本文件只做定位与摘录，不重复完整源码。所有行号对应仓库当前提交，可直接 `sed -n '23,36p' app/iam/deps.py` 核对。
 
-当前套件共 92 条：`tests/test_role_opportunity_manager.py` 45 条、`tests/test_iam_contract.py` 23 条、`tests/test_suite_sensitivity.py` 5 条、`tests/test_permission_endpoint_matrix.py` 19 条（r2 补齐端点维度，见 §7）。
+当前套件共 95 条：`tests/test_role_opportunity_manager.py` 45 条、`tests/test_iam_contract.py` 23 条、`tests/test_suite_sensitivity.py` 5 条、`tests/test_permission_endpoint_matrix.py` 19 条（r2 端点维度，见 §7）、`tests/test_auth_gateway.py` 3 条（r3 网关认证与 403 收敛，见 §8）。
 
 ## 1. 角色矩阵：opportunity_manager 的 7 条授权（`role_matrix.yml:26-38`，13 行）
 
@@ -38,7 +38,7 @@ roles:
 
 关键点：`allowed_scopes` 描述“这个权限点本身可以按什么范围使用”，是否授予由 `roles.*.grants` 决定；两者分离，禁止项不会因为“范围合法”而被放行。
 
-## 3. 判定入口（`app/iam/deps.py:23-36`，14 行）
+## 3. 判定入口（`app/iam/deps.py:30-43`，14 行）
 
 ```python
 def permission_context(principal: Principal, code: str) -> PermissionContext:
@@ -57,7 +57,7 @@ def permission_context(principal: Principal, code: str) -> PermissionContext:
     )
 ```
 
-## 4. 业务路由的声明式依赖（`app/iam/deps.py:56-62`，7 行）
+## 4. 业务路由的声明式依赖（`app/iam/deps.py:97-103`，7 行）
 
 ```python
 def require_permission(code: str) -> Callable[..., PermissionContext]:
@@ -69,7 +69,7 @@ def require_permission(code: str) -> Callable[..., PermissionContext]:
     return dependency
 ```
 
-## 5. 探针路径的权限点（`app/iam/deps.py:65-80`，16 行）
+## 5. 探针路径的权限点（`app/iam/deps.py:106-121`，16 行）
 
 ```python
 def require_path_permission(param: str = "code") -> Callable[..., PermissionContext]:
@@ -186,17 +186,79 @@ def test_denied_permission_records_endpoint_is_403(client, ids, code):
 
 映射表 `REAL_ENDPOINTS`（`:16-21`）只登记 4 个有业务接口的权限点；`crm.member.read_basic`、`kb.article.read`、`ai.assistant.use` 在本单没有业务路由（属 CRM / 知识库 / AI 工单），走权限端点，并额外用 `whoami` 证明这条 grant 真的生效（`:81-87`）。
 
+## 8. 认证默认与 403 收敛（r3）
+
+网关令牌校验（`app/iam/deps.py:46-69`，24 行）：缺失 / 不匹配 / 服务端未配置三种情况都抛 401，且不把任何一方令牌写进响应。
+
+```python
+def _verify_gateway_token(request: Request) -> None:
+    """网关模式：身份头之外必须带 X-Gateway-Token，与配置值常量时间比较。
+
+    服务端未配置令牌时一律 401（不因“没配就放行”退化成公开接口）；错误码只说明
+    缺令牌 / 令牌不符 / 服务端未配置，不回显任何一方令牌内容。
+    """
+    settings = request.app.state.settings
+    expected = settings.gateway_token
+    presented = request.headers.get(GATEWAY_HEADER, "")
+    if not expected:
+        raise Unauthenticated(
+            "gateway token is not configured on the server",
+            reason="gateway_token_not_configured",
+        )
+    if not presented:
+        raise Unauthenticated(
+            f"missing header {GATEWAY_HEADER}",
+            reason="gateway_token_missing",
+        )
+    if not hmac.compare_digest(presented, expected):
+        raise Unauthenticated(
+            f"header {GATEWAY_HEADER} does not match the configured gateway token",
+            reason="gateway_token_invalid",
+        )
+```
+
+403 响应体收敛（`app/iam/errors.py:59-66`，8 行）：只回 error / code / reason。
+
+```python
+    def to_body(self) -> dict[str, object]:
+        """只回 error / code / reason；roles、site、message 一律不出口。"""
+        body: dict[str, object] = {"error": self.error_code}
+        if self.code is not None:
+            body["code"] = self.code
+        if self.reason is not None:
+            body["reason"] = self.reason
+        return body
+```
+
+生产禁用联调模式（`app/settings.py:59-68`，10 行）：`VF_APP_ENV=production` 与 `VF_ALLOW_DEV_HEADERS=1` 同时出现即启动失败。
+
+```python
+        if self.allow_dev_headers and self.app_env.strip().lower() in PRODUCTION_ENVS:
+            raise ValueError(
+                "VF_ALLOW_DEV_HEADERS=1 与 VF_APP_ENV=production 不能同时设置："
+                "生产环境禁止信任 X-User-Id 头，请改回 gateway 模式并配置 VF_GATEWAY_TOKEN"
+            )
+        if self.auth_mode == "dev_headers" and not self.allow_dev_headers:
+            raise ValueError(
+                "auth_mode=dev_headers 必须显式设置 VF_ALLOW_DEV_HEADERS=1；"
+                "该模式只用于联调/测试，生产请用默认的 gateway 模式"
+            )
+```
+
 ## 行号速查
 
 | 内容 | 位置 | 行数 |
 | --- | --- | --- |
 | opportunity_manager 的 7 条授权 | `role_matrix.yml:26-38` | 13 |
 | 禁止项登记代表 | `role_matrix.yml:9,12,15,17,22` | 5 |
-| permission_context | `app/iam/deps.py:23-36` | 14 |
-| require_permission | `app/iam/deps.py:56-62` | 7 |
-| require_path_permission | `app/iam/deps.py:65-80` | 16 |
+| permission_context | `app/iam/deps.py:30-43` | 14 |
+| require_permission | `app/iam/deps.py:97-103` | 7 |
+| require_path_permission | `app/iam/deps.py:106-121` | 16 |
 | org/site/self SQL | `app/iam/scopes.py:15-25` | 11 |
 | 反向对照 | `tests/test_suite_sensitivity.py:23-39,70-80` | 28 |
+| 网关令牌校验 | `app/iam/deps.py:46-69` | 24 |
+| 403 响应体 | `app/iam/errors.py:59-66` | 8 |
+| 生产禁用 dev_headers | `app/settings.py:59-68` | 10 |
 | 端点维度（允许项） | `tests/test_permission_endpoint_matrix.py:44-54` | 11 |
 | 端点维度（禁止项 403） | `tests/test_permission_endpoint_matrix.py:90-99` | 10 |
-| **合计** | | **115** |
+| **合计** | | **157** |
