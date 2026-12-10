@@ -29,9 +29,12 @@ tests/test_role_opportunity_manager.py  参数化回归主体（45 条）
 tests/test_iam_contract.py              矩阵/镜像/错误码/边界契约（23 条）
 tests/test_suite_sensitivity.py         反向对照：改坏矩阵后断言必须翻转（5 条）
 scripts/gen_evidence.py         一键生成 docs/checks/ 下的全部证据
+scripts/selftest.sh             一条命令自检：起临时 PG16 容器 → 迁移 → 种子 → 全量用例 → 销毁
+docker-compose.yml              自检用 postgres:16（宿主端口 15471，库 vf_3015_selftest，schema vf3015）
 scripts/smoke_check.py          对已启动服务做冒烟
 scripts/pg_info.py              打印数据库版本与扩展事实（不含口令）
 docs/checks/                    真实运行日志：alembic、pytest -q、pytest -rA、junit.xml、seed、uvicorn 冒烟
+docs/KEY-EXCERPTS.md            关键实现摘录（矩阵授权段、判定依赖、范围 SQL、反向对照），带准确行号
 ```
 
 ## 2. 安装
@@ -44,6 +47,31 @@ pip install -r requirements.txt
 
 实测环境：Python 3.11.9、FastAPI 0.165.2、SQLAlchemy 2.1.10、Alembic 1.20.1、psycopg 3.3.9、pytest 8.4.2、
 PostgreSQL 16.16（目标库已确认 `vector 0.8.7` 可用）。
+
+## 2.1 一条命令自检（只需 Docker）
+
+`bash scripts/selftest.sh` 一条命令复跑 73 条用例，只需 Docker。
+
+```bash
+bash scripts/selftest.sh
+```
+
+脚本做四件事：`docker compose up -d --wait` 起 `postgres:16`（宿主 `127.0.0.1:15471`，库 `vf_3015_selftest`）→
+`python -m alembic upgrade head` → `python -m app.seed` → `python -m pytest -q`；
+无论成功失败都用 `trap` 执行 `docker compose down -v` 回收容器与卷，不残留、不碰任何外部数据库。
+业务表只建在 `vf3015` schema 里，`public` 不受影响。
+
+> 自检容器的账号口令是 `docker-compose.yml` 里的一次性占位值（`vf-selftest-local-only`），随 `down -v` 销毁，
+> 不是任何真实凭据；正式环境仍然只从 `VF_DATABASE_URL` 读连接串。
+> 本机 Docker 引擎（WSL2 后端）无法启动（`com.docker.service` 未运行且无管理员权限），因此容器路径以
+> `bash -n` + `docker compose config` 验证；同一脚本用 `VF_SELFTEST_DATABASE_URL` 指向真实 PostgreSQL 16.16
+> 完整跑通（迁移 → 种子 → 73 条用例，日志见 `docs/checks/selftest.log`）。有 Docker 的机器上去掉该变量即走容器路径。
+
+环境里已有 PostgreSQL（CI service、已有实例）时，跳过容器：
+
+```bash
+VF_SELFTEST_DATABASE_URL='postgresql+psycopg://<user>:<password>@<host>:<port>/<db>' bash scripts/selftest.sh
+```
 
 ## 3. 环境变量（只从环境变量读取，仓库不含任何口令/令牌）
 
@@ -81,6 +109,9 @@ curl <服务地址>/healthz
 ## 5. 测试
 
 ```bash
+# 一条命令（需 Docker；已有库时用 VF_SELFTEST_DATABASE_URL 覆盖，见 2.1 节）
+bash scripts/selftest.sh
+
 # 全量（需要 VF_TEST_DATABASE_URL 指向 PostgreSQL；未设置则用 sqlite，仅作降级）
 python -m pytest -q
 python -m pytest -q -rA --junitxml=docs/checks/junit.xml
@@ -163,11 +194,12 @@ PATCH 只读权限 405、PATCH 不存在记录 404、软删记录不可见、sit
 | `python -m alembic upgrade head` | exit 0，`0001_iam_core (head)` | `docs/checks/alembic.log` |
 | `python -m alembic check` | `No new upgrade operations detected.` | `docs/checks/alembic.log` |
 | `python -m app.seed` | exit 0，records=9 / users=5 / grants=11 | `docs/checks/seed.log` |
-| `python -m pytest -q` | **73 passed in 65.48s**（远程 PG16） | `docs/checks/pytest-q.log` |
-| `python -m pytest -q -rA` | 73 passed in 64.24s（逐条 PASSED 清单） | `docs/checks/pytest-rA.log` |
-| JUnit XML | `tests=73 failures=0 errors=0 time=65.482` | `docs/checks/junit.xml` |
+| `python -m pytest -q` | **73 passed in 74.24s**（远程 PG16） | `docs/checks/pytest-q.log` |
+| `python -m pytest -q -rA` | 73 passed in 59.54s（逐条 PASSED 清单） | `docs/checks/pytest-rA.log` |
+| JUnit XML | `tests=73 failures=0 errors=0 time=74.239` | `docs/checks/junit.xml` |
 | uvicorn 启动 + `scripts/smoke_check.py` | healthz 200、demand.read 200（9 条）、opp.assign 403 | `docs/checks/uvicorn-smoke.log` |
 | `python scripts/pg_info.py` | PostgreSQL 16.16，`vector 0.8.7` 可用 | `docs/checks/pg-server.log` |
+| `bash scripts/selftest.sh`（外部库模式） | 迁移 → 种子 → **73 passed in 70.97s** → 收尾 | `docs/checks/selftest.log` |
 
 以上日志由 `scripts/gen_evidence.py` 真实跑出；其中数据库连接串经 `app.settings.redact_url` 处理，
 只保留数据库名，用户名、口令、主机地址均不落盘。仓库内不存在任何口令、令牌或数据库地址字面量。

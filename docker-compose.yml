@@ -1,0 +1,23 @@
+# 自检用的临时 PostgreSQL 16：只给 scripts/selftest.sh 用，随 docker compose down -v 一并销毁。
+# 账号口令是本地一次性占位值（不是任何真实凭据），端口只绑回环地址。
+services:
+  postgres:
+    image: postgres:16
+    container_name: vf3015-selftest-pg
+    environment:
+      POSTGRES_USER: ${VF_SELFTEST_PG_USER:-vf_selftest}
+      POSTGRES_PASSWORD: ${VF_SELFTEST_PG_PASSWORD:-vf-selftest-local-only}
+      POSTGRES_DB: ${VF_SELFTEST_PG_DB:-vf_3015_selftest}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "127.0.0.1:${VF_SELFTEST_PG_PORT:-15471}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${VF_SELFTEST_PG_USER:-vf_selftest} -d ${VF_SELFTEST_PG_DB:-vf_3015_selftest}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - vf3015_selftest_pg:/var/lib/postgresql/data
+
+volumes:
+  vf3015_selftest_pg:

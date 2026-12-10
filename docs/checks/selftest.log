@@ -1,0 +1,14 @@
+==> 0/4 复用外部 PostgreSQL（跳过容器）
+==> 1/4 Alembic 迁移到 head
+==> 2/4 灌入虚构种子数据
+  "database": "postgresql+psycopg://<user>:***@<db-host>/<db>",
+  "schema": "vf3015",
+  "server_version": "PostgreSQL 16.16 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 12.3.0 20230508 (Anolis OS 12.3.0-15), 64-bit",
+  "matrix_version": 3,
+    "users": 5,
+    "permissions": 19,
+    "grants": 11,
+    "records": 9
+==> 3/4 运行 pytest
+73 passed in 70.97s (0:01:10)
+==> 4/4 自检通过；临时容器在退出时销毁
