@@ -1,6 +1,6 @@
 $ python -m pytest -q -rA   # exit=0
-........................................................................ [ 98%]
-.                                                                        [100%]
+........................................................................ [ 78%]
+....................                                                     [100%]
 =================================== PASSES ====================================
 ______________ test_matrix_grants_match_the_required_allow_list _______________
 ---------------------------- Captured stderr setup ----------------------------
@@ -8,16 +8,16 @@ INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
 INFO  [alembic.runtime.migration] Will assume transactional DDL.
 INFO  [alembic.runtime.migration] Running upgrade  -> 0001_iam_core, IAM 核心表：集团、会所、账号、角色、角色授权、用户-角色-站点绑定、探针记录。
 ============================ slowest 10 durations =============================
-3.89s setup    tests/test_iam_contract.py::test_matrix_grants_match_the_required_allow_list
-2.29s call     tests/test_iam_contract.py::test_seed_is_idempotent
-1.03s setup    tests/test_iam_contract.py::test_missing_user_header_is_401
-0.97s call     tests/test_suite_sensitivity.py::test_granting_opp_assign_flips_both_probe_and_real_route
-0.93s call     tests/test_suite_sensitivity.py::test_removing_demand_read_makes_the_allow_case_fail
-0.77s call     tests/test_suite_sensitivity.py::test_broadening_match_write_to_site_lets_peer_record_be_patched
-0.75s call     tests/test_suite_sensitivity.py::test_broadening_event_read_to_org_changes_the_record_set
-0.58s setup    tests/test_role_opportunity_manager.py::test_site_switch_to_b_denies_every_allowed_permission[ai.assistant.use|self]
-0.58s setup    tests/test_role_opportunity_manager.py::test_allowed_permission_returns_200[kb.article.read|org]
-0.54s setup    tests/test_iam_contract.py::test_db_mirror_matches_matrix
+3.31s setup    tests/test_iam_contract.py::test_matrix_grants_match_the_required_allow_list
+2.83s call     tests/test_iam_contract.py::test_seed_is_idempotent
+1.16s call     tests/test_suite_sensitivity.py::test_granting_opp_assign_flips_both_probe_and_real_route
+1.10s call     tests/test_suite_sensitivity.py::test_removing_demand_read_makes_the_allow_case_fail
+0.92s call     tests/test_suite_sensitivity.py::test_broadening_match_write_to_site_lets_peer_record_be_patched
+0.88s call     tests/test_suite_sensitivity.py::test_broadening_event_read_to_org_changes_the_record_set
+0.69s setup    tests/test_role_opportunity_manager.py::test_site_b_user_still_has_the_role_at_b[ai.assistant.use|self]
+0.65s setup    tests/test_iam_contract.py::test_real_write_route_enforces_self_scope
+0.63s call     tests/test_iam_contract.py::test_real_write_route_enforces_self_scope
+0.63s setup    tests/test_iam_contract.py::test_db_mirror_matches_matrix
 =========================== short test summary info ===========================
 PASSED tests/test_iam_contract.py::test_matrix_grants_match_the_required_allow_list
 PASSED tests/test_iam_contract.py::test_every_denied_code_is_registered_but_not_granted
@@ -42,6 +42,25 @@ PASSED tests/test_iam_contract.py::test_whoami_lists_the_same_seven_grants
 PASSED tests/test_iam_contract.py::test_real_write_route_enforces_self_scope
 PASSED tests/test_iam_contract.py::test_health_and_ready_endpoints
 PASSED tests/test_iam_contract.py::test_seed_is_idempotent
+PASSED tests/test_permission_endpoint_matrix.py::test_allowed_permission_succeeds_on_its_own_endpoint[opp.demand.read|org]
+PASSED tests/test_permission_endpoint_matrix.py::test_allowed_permission_succeeds_on_its_own_endpoint[crm.member.read_basic|org]
+PASSED tests/test_permission_endpoint_matrix.py::test_allowed_permission_succeeds_on_its_own_endpoint[kb.article.read|org]
+PASSED tests/test_permission_endpoint_matrix.py::test_allowed_permission_succeeds_on_its_own_endpoint[opp.demand.write|self]
+PASSED tests/test_permission_endpoint_matrix.py::test_allowed_permission_succeeds_on_its_own_endpoint[opp.match.write|self]
+PASSED tests/test_permission_endpoint_matrix.py::test_allowed_permission_succeeds_on_its_own_endpoint[event.read|site]
+PASSED tests/test_permission_endpoint_matrix.py::test_allowed_permission_succeeds_on_its_own_endpoint[ai.assistant.use|self]
+PASSED tests/test_permission_endpoint_matrix.py::test_denied_permission_records_endpoint_is_403[opp.assign]
+PASSED tests/test_permission_endpoint_matrix.py::test_denied_permission_records_endpoint_is_403[crm.member.read]
+PASSED tests/test_permission_endpoint_matrix.py::test_denied_permission_records_endpoint_is_403[crm.member.write]
+PASSED tests/test_permission_endpoint_matrix.py::test_denied_permission_records_endpoint_is_403[crm.contact.read_sensitive]
+PASSED tests/test_permission_endpoint_matrix.py::test_denied_permission_records_endpoint_is_403[crm.export]
+PASSED tests/test_permission_endpoint_matrix.py::test_denied_permission_records_endpoint_is_403[lead.prospect.read]
+PASSED tests/test_permission_endpoint_matrix.py::test_denied_permission_records_endpoint_is_403[lead.prospect.write]
+PASSED tests/test_permission_endpoint_matrix.py::test_denied_permission_records_endpoint_is_403[front.visitor.write]
+PASSED tests/test_permission_endpoint_matrix.py::test_denied_permission_records_endpoint_is_403[event.manage]
+PASSED tests/test_permission_endpoint_matrix.py::test_denied_permission_records_endpoint_is_403[dash.exec.read]
+PASSED tests/test_permission_endpoint_matrix.py::test_denied_permission_records_endpoint_is_403[iam.user.read]
+PASSED tests/test_permission_endpoint_matrix.py::test_denied_permission_records_endpoint_is_403[sys.config.manage]
 PASSED tests/test_role_opportunity_manager.py::test_allowed_permission_returns_200[opp.demand.read|org]
 PASSED tests/test_role_opportunity_manager.py::test_allowed_permission_returns_200[crm.member.read_basic|org]
 PASSED tests/test_role_opportunity_manager.py::test_allowed_permission_returns_200[kb.article.read|org]
@@ -92,4 +111,4 @@ PASSED tests/test_suite_sensitivity.py::test_broadening_event_read_to_org_change
 PASSED tests/test_suite_sensitivity.py::test_broadening_match_write_to_site_lets_peer_record_be_patched
 PASSED tests/test_suite_sensitivity.py::test_removing_demand_read_makes_the_allow_case_fail
 PASSED tests/test_suite_sensitivity.py::test_tampered_matrix_is_the_one_actually_loaded
-73 passed in 59.54s
+92 passed in 85.33s (0:01:25)

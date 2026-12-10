@@ -50,7 +50,7 @@ PostgreSQL 16.16（目标库已确认 `vector 0.8.7` 可用）。
 
 ## 2.1 一条命令自检（只需 Docker）
 
-`bash scripts/selftest.sh` 一条命令复跑 73 条用例，只需 Docker。
+`bash scripts/selftest.sh` 一条命令复跑 92 条用例，只需 Docker。
 
 ```bash
 bash scripts/selftest.sh
@@ -65,7 +65,7 @@ bash scripts/selftest.sh
 > 不是任何真实凭据；正式环境仍然只从 `VF_DATABASE_URL` 读连接串。
 > 本机 Docker 引擎（WSL2 后端）无法启动（`com.docker.service` 未运行且无管理员权限），因此容器路径以
 > `bash -n` + `docker compose config` 验证；同一脚本用 `VF_SELFTEST_DATABASE_URL` 指向真实 PostgreSQL 16.16
-> 完整跑通（迁移 → 种子 → 73 条用例，日志见 `docs/checks/selftest.log`）。有 Docker 的机器上去掉该变量即走容器路径。
+> 完整跑通（迁移 → 种子 → 92 条用例，日志见 `docs/checks/selftest.log`）。有 Docker 的机器上去掉该变量即走容器路径。
 
 环境里已有 PostgreSQL（CI service、已有实例）时，跳过容器：
 
@@ -153,7 +153,7 @@ python scripts/gen_evidence.py
 `crm.member.read_basic` 与 `crm.member.read` 只差后缀：判定按权限点**全等**匹配，
 `test_no_granted_code_is_a_prefix_of_a_denied_code` 专门守住“不做前缀匹配”。
 
-## 7. 用例清单（73 条）
+## 7. 用例清单（92 条）
 
 ### 7.1 `tests/test_role_opportunity_manager.py`（45 条，对应 AC1–AC4）
 
@@ -186,6 +186,13 @@ PATCH 只读权限 405、PATCH 不存在记录 404、软删记录不可见、sit
 条数从 6 变 9；把 `opp.match.write` 放宽到 site 后 PATCH 同事记录不再 404；删掉 `opp.demand.read` 后原允许项 403；
 确认运行时矩阵就是被改过的那份。
 
+### 7.4 `tests/test_permission_endpoint_matrix.py`（19 条，r2 补齐端点维度）
+
+| 用例 | 条数 | 断言 |
+| --- | --- | --- |
+| `test_allowed_permission_succeeds_on_its_own_endpoint[<code>|<scope>]` | 7 | 每个允许项各走一条非 records 端点：`GET /api/v1/demands`（9 条/org）、`PATCH /api/v1/demands/{本人}`（标题生效）、`GET /api/v1/opportunities/mine`（3 条/self）、`GET /api/v1/iam/whoami`（CLUB-A/角色列表）；`crm.member.read_basic`、`kb.article.read`、`ai.assistant.use` 本单没有业务接口，走 `/__probe__/<code>`，并额外用 `whoami` 校验 grant 存在且范围一致 |
+| `test_denied_permission_records_endpoint_is_403[<code>]` | 12 | 12 个禁止项在 `/__probe__/<code>/records` 逐条显式断言 `status_code == 403`（不是 404/405），`error=permission_denied`、`reason=not_granted`、响应体不含 records |
+
 ## 8. 实际运行结果（2026-12-10，日志见 `docs/checks/`）
 
 | 命令 | 结果 | 日志 |
@@ -194,12 +201,12 @@ PATCH 只读权限 405、PATCH 不存在记录 404、软删记录不可见、sit
 | `python -m alembic upgrade head` | exit 0，`0001_iam_core (head)` | `docs/checks/alembic.log` |
 | `python -m alembic check` | `No new upgrade operations detected.` | `docs/checks/alembic.log` |
 | `python -m app.seed` | exit 0，records=9 / users=5 / grants=11 | `docs/checks/seed.log` |
-| `python -m pytest -q` | **73 passed in 74.24s**（远程 PG16） | `docs/checks/pytest-q.log` |
-| `python -m pytest -q -rA` | 73 passed in 59.54s（逐条 PASSED 清单） | `docs/checks/pytest-rA.log` |
-| JUnit XML | `tests=73 failures=0 errors=0 time=74.239` | `docs/checks/junit.xml` |
+| `python -m pytest -q` | **92 passed in 89.37s**（远程 PG16） | `docs/checks/pytest-q.log` |
+| `python -m pytest -q -rA` | 92 passed in 85.33s（逐条 PASSED 清单） | `docs/checks/pytest-rA.log` |
+| JUnit XML | `tests=92 failures=0 errors=0 time=89.377` | `docs/checks/junit.xml` |
 | uvicorn 启动 + `scripts/smoke_check.py` | healthz 200、demand.read 200（9 条）、opp.assign 403 | `docs/checks/uvicorn-smoke.log` |
 | `python scripts/pg_info.py` | PostgreSQL 16.16，`vector 0.8.7` 可用 | `docs/checks/pg-server.log` |
-| `bash scripts/selftest.sh`（外部库模式） | 迁移 → 种子 → **73 passed in 70.97s** → 收尾 | `docs/checks/selftest.log` |
+| `bash scripts/selftest.sh`（外部库模式） | 迁移 → 种子 → **92 passed in 93.28s** → 收尾 | `docs/checks/selftest.log` |
 
 以上日志由 `scripts/gen_evidence.py` 真实跑出；其中数据库连接串经 `app.settings.redact_url` 处理，
 只保留数据库名，用户名、口令、主机地址均不落盘。仓库内不存在任何口令、令牌或数据库地址字面量。
@@ -220,5 +227,5 @@ PATCH 只读权限 405、PATCH 不存在记录 404、软删记录不可见、sit
 
 - 种子数据与探针记录都是虚构的；记录字段只保留回归需要的键，不代表真实业务表结构。
 - 参数化失败信息统一打印角色、站点、权限点、范围、期望码、实际码与响应体（`tests/support.py::assert_status`）。
-- 测试依赖网络可达的 PostgreSQL；远程库串行往返较慢（73 条约 63–73s），本地库会明显更快。
+- 测试依赖网络可达的 PostgreSQL；远程库串行往返较慢（92 条约 85–95s），本地库会明显更快。
 - `dev_headers` 认证仅用于联调与回归，不能直接用于生产。

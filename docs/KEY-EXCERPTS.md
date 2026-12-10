@@ -2,6 +2,8 @@
 
 本文件只做定位与摘录，不重复完整源码。所有行号对应仓库当前提交，可直接 `sed -n '23,36p' app/iam/deps.py` 核对。
 
+当前套件共 92 条：`tests/test_role_opportunity_manager.py` 45 条、`tests/test_iam_contract.py` 23 条、`tests/test_suite_sensitivity.py` 5 条、`tests/test_permission_endpoint_matrix.py` 19 条（r2 补齐端点维度，见 §7）。
+
 ## 1. 角色矩阵：opportunity_manager 的 7 条授权（`role_matrix.yml:26-38`，13 行）
 
 ```yaml
@@ -147,6 +149,43 @@ def test_removing_demand_read_makes_the_allow_case_fail(app_factory, ids, tmp_pa
 加上另外 3 条（`event.read` 放宽到 org 后 6→9 条、`opp.match.write` 放宽到 site 后 PATCH 同事记录 200、运行时矩阵即篡改版），
 共 5 条反向对照，保证 7 个允许项与 12 个禁止项的断言都在看判定结果。
 
+## 7. 端点维度：允许项走各自端点、禁止项在 records 端点必须 403
+
+r2 之前，`/records` 只覆盖 5 个允许项，且没有逐条证明 12 个禁止项在 `/records` 上的状态码。本节对应新增的 `tests/test_permission_endpoint_matrix.py`（19 条）。
+
+允许项（`tests/test_permission_endpoint_matrix.py:44-54`，11 行）：4 个有业务路由的权限点走真实端点，另 3 个走权限端点：
+
+```python
+@pytest.mark.parametrize("code,scope", ALLOWED, ids=ALLOWED_IDS)
+def test_allowed_permission_succeeds_on_its_own_endpoint(client, ids, code, scope):
+    """7 个允许项各自至少一条非 records 端点正向用例：4 条真实业务路由 + 3 条权限端点。"""
+    if code in REAL_ENDPOINTS:
+        response = _call_real_endpoint(client, ids, code)
+        route = REAL_ENDPOINTS[code]
+    else:
+        response = client.get(f"{PROBE}/{code}", headers=headers(ids))
+        route = f"GET {PROBE}/{code}"
+
+    assert_status(response, 200, code=code, scope=scope, site="CLUB-A")
+```
+
+禁止项（`tests/test_permission_endpoint_matrix.py:90-99`，10 行）：显式钉死 403，失败信息里带权限点与实际码，防止 404/405 冒充“被拒”：
+
+```python
+@pytest.mark.ac
+@pytest.mark.parametrize("code", DENIED)
+def test_denied_permission_records_endpoint_is_403(client, ids, code):
+    """12 个禁止项在 /records 端点逐条必须是 403，而不是 404/405 之类的「看起来被拒」。"""
+    response = client.get(f"{PROBE}/{code}/records", headers=headers(ids))
+    actual = response.status_code
+    assert actual == 403, (
+        f"角色={ROLE} 站点=CLUB-A 权限点={code} 端点=GET {PROBE}/{code}/records "
+        f"期望状态码=403（权限判定先于记录查找）实际状态码={actual} 响应体={response.text[:300]}"
+    )
+```
+
+映射表 `REAL_ENDPOINTS`（`:16-21`）只登记 4 个有业务接口的权限点；`crm.member.read_basic`、`kb.article.read`、`ai.assistant.use` 在本单没有业务路由（属 CRM / 知识库 / AI 工单），走权限端点，并额外用 `whoami` 证明这条 grant 真的生效（`:81-87`）。
+
 ## 行号速查
 
 | 内容 | 位置 | 行数 |
@@ -158,4 +197,6 @@ def test_removing_demand_read_makes_the_allow_case_fail(app_factory, ids, tmp_pa
 | require_path_permission | `app/iam/deps.py:65-80` | 16 |
 | org/site/self SQL | `app/iam/scopes.py:15-25` | 11 |
 | 反向对照 | `tests/test_suite_sensitivity.py:23-39,70-80` | 28 |
-| **合计** | | **94** |
+| 端点维度（允许项） | `tests/test_permission_endpoint_matrix.py:44-54` | 11 |
+| 端点维度（禁止项 403） | `tests/test_permission_endpoint_matrix.py:90-99` | 10 |
+| **合计** | | **115** |
