@@ -1,0 +1,47 @@
+# 角色矩阵（虚构测试数据）。运行时授权的唯一真源；DB 中的 iam_role_permission 是它的只读镜像。
+# 修改后重启服务即生效；加载校验失败会直接拒绝启动，避免静默放行。
+version: 3
+
+permissions:
+  - {code: opp.demand.read, domain: opportunity, action: read, description: 读取集团需求池（跨会所）, allowed_scopes: [org]}
+  - {code: opp.demand.write, domain: opportunity, action: write, description: 维护本人名下的需求, allowed_scopes: [self]}
+  - {code: opp.match.write, domain: opportunity, action: write, description: 维护本人名下的撮合记录, allowed_scopes: [self]}
+  - {code: opp.assign, domain: opportunity, action: assign, description: 把商机分配给业务员, allowed_scopes: [site, org]}
+  - {code: crm.member.read_basic, domain: crm, action: read_basic, description: 读取基础会员档案（已脱敏）, allowed_scopes: [org]}
+  - {code: crm.member.read, domain: crm, action: read, description: 读取完整会员档案, allowed_scopes: [org]}
+  - {code: crm.member.write, domain: crm, action: write, description: 维护会员档案, allowed_scopes: [org]}
+  - {code: crm.contact.read_sensitive, domain: crm, action: read_sensitive, description: 读取联系人敏感字段, allowed_scopes: [org]}
+  - {code: crm.export, domain: crm, action: export, description: 导出会员数据, allowed_scopes: [org]}
+  - {code: lead.prospect.read, domain: lead, action: read, description: 读取线索池, allowed_scopes: [org]}
+  - {code: lead.prospect.write, domain: lead, action: write, description: 维护线索, allowed_scopes: [org]}
+  - {code: front.visitor.write, domain: front, action: write, description: 访客登记写入, allowed_scopes: [site]}
+  - {code: event.read, domain: event, action: read, description: 读取活动与报名, allowed_scopes: [site, org]}
+  - {code: event.manage, domain: event, action: manage, description: 创建与变更活动, allowed_scopes: [site, org]}
+  - {code: dash.exec.read, domain: dash, action: read, description: 经营驾驶舱, allowed_scopes: [org]}
+  - {code: iam.user.read, domain: iam, action: read, description: 读取账号与角色, allowed_scopes: [org]}
+  - {code: sys.config.manage, domain: sys, action: manage, description: 系统配置, allowed_scopes: [org]}
+  - {code: kb.article.read, domain: kb, action: read, description: 读取知识库与 SOP, allowed_scopes: [org, site]}
+  - {code: ai.assistant.use, domain: ai, action: use, description: 使用 AI 助手, allowed_scopes: [self]}
+
+roles:
+  opportunity_manager:
+    name: 商机经理
+    level: site
+    description: 会所级商机角色，可读集团需求与基础会员信息，只能改自己名下的需求与撮合记录
+    grants:
+      - {code: opp.demand.read, scope: org}
+      - {code: crm.member.read_basic, scope: org}
+      - {code: kb.article.read, scope: org}
+      - {code: opp.demand.write, scope: self}
+      - {code: opp.match.write, scope: self}
+      - {code: event.read, scope: site}
+      - {code: ai.assistant.use, scope: self}
+  member_staff:
+    name: 会员专员
+    level: org
+    description: 集团级会员运营，只读基础会员资料与知识库
+    grants:
+      - {code: crm.member.read_basic, scope: org}
+      - {code: kb.article.read, scope: org}
+      - {code: event.read, scope: org}
+      - {code: ai.assistant.use, scope: self}

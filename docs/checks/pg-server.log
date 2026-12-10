@@ -1,0 +1,12 @@
+$ python scripts/pg_info.py   # exit=0
+{
+  "database_url": "postgresql+psycopg://postgres:***@<db-host>/vf_3015_check",
+  "schema": "vf3015",
+  "server_version": "PostgreSQL 16.16 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 12.3.0 20230508 (Anolis OS 12.3.0-15), 64-bit",
+  "current_database": "vf_3015_check",
+  "installed_extensions": [
+    "plpgsql 1.0"
+  ],
+  "vector_available": true,
+  "vector_default_version": "0.8.7"
+}

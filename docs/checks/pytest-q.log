@@ -1,0 +1,5 @@
+$ python -m pytest -q   # exit=0
+........................................................................ [ 98%]
+.                                                                        [100%]
+- generated xml file: E:\AI接单\Clawhunt\delivery\work\3015\repo\docs\checks\junit.xml -
+73 passed in 65.48s (0:01:05)

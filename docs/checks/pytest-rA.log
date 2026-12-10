@@ -1,0 +1,95 @@
+$ python -m pytest -q -rA   # exit=0
+........................................................................ [ 98%]
+.                                                                        [100%]
+=================================== PASSES ====================================
+______________ test_matrix_grants_match_the_required_allow_list _______________
+---------------------------- Captured stderr setup ----------------------------
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_iam_core, IAM 核心表：集团、会所、账号、角色、角色授权、用户-角色-站点绑定、探针记录。
+============================ slowest 10 durations =============================
+3.25s setup    tests/test_iam_contract.py::test_matrix_grants_match_the_required_allow_list
+2.49s call     tests/test_iam_contract.py::test_seed_is_idempotent
+1.06s call     tests/test_suite_sensitivity.py::test_granting_opp_assign_flips_both_probe_and_real_route
+1.04s setup    tests/test_role_opportunity_manager.py::test_denied_permission_returns_403[dash.exec.read]
+1.04s setup    tests/test_role_opportunity_manager.py::test_denied_permission_returns_403[event.manage]
+1.03s call     tests/test_suite_sensitivity.py::test_removing_demand_read_makes_the_allow_case_fail
+0.79s call     tests/test_suite_sensitivity.py::test_broadening_match_write_to_site_lets_peer_record_be_patched
+0.79s call     tests/test_suite_sensitivity.py::test_broadening_event_read_to_org_changes_the_record_set
+0.72s setup    tests/test_role_opportunity_manager.py::test_denied_permission_returns_403[front.visitor.write]
+0.59s setup    tests/test_iam_contract.py::test_db_mirror_matches_matrix
+=========================== short test summary info ===========================
+PASSED tests/test_iam_contract.py::test_matrix_grants_match_the_required_allow_list
+PASSED tests/test_iam_contract.py::test_every_denied_code_is_registered_but_not_granted
+PASSED tests/test_iam_contract.py::test_no_granted_code_is_a_prefix_of_a_denied_code
+PASSED tests/test_iam_contract.py::test_matrix_rejects_unregistered_grant
+PASSED tests/test_iam_contract.py::test_matrix_rejects_scope_outside_permission_catalog
+PASSED tests/test_iam_contract.py::test_db_mirror_matches_matrix
+PASSED tests/test_iam_contract.py::test_unknown_user_is_401
+PASSED tests/test_iam_contract.py::test_missing_user_header_is_401
+PASSED tests/test_iam_contract.py::test_missing_site_header_is_400
+PASSED tests/test_iam_contract.py::test_site_outside_the_org_is_403_unknown_site
+PASSED tests/test_iam_contract.py::test_user_without_any_binding_is_denied_with_reason
+PASSED tests/test_iam_contract.py::test_denied_body_does_not_leak_records
+PASSED tests/test_iam_contract.py::test_unknown_permission_code_is_404_not_403
+PASSED tests/test_iam_contract.py::test_probe_route_can_be_disabled
+PASSED tests/test_iam_contract.py::test_patch_probe_rejects_read_permissions_with_405
+PASSED tests/test_iam_contract.py::test_patch_probe_rejects_unknown_record_with_404
+PASSED tests/test_iam_contract.py::test_soft_deleted_record_is_not_visible
+PASSED tests/test_iam_contract.py::test_site_scope_returns_only_current_site
+PASSED tests/test_iam_contract.py::test_other_role_is_judged_by_its_own_grants
+PASSED tests/test_iam_contract.py::test_whoami_lists_the_same_seven_grants
+PASSED tests/test_iam_contract.py::test_real_write_route_enforces_self_scope
+PASSED tests/test_iam_contract.py::test_health_and_ready_endpoints
+PASSED tests/test_iam_contract.py::test_seed_is_idempotent
+PASSED tests/test_role_opportunity_manager.py::test_allowed_permission_returns_200[opp.demand.read|org]
+PASSED tests/test_role_opportunity_manager.py::test_allowed_permission_returns_200[crm.member.read_basic|org]
+PASSED tests/test_role_opportunity_manager.py::test_allowed_permission_returns_200[kb.article.read|org]
+PASSED tests/test_role_opportunity_manager.py::test_allowed_permission_returns_200[opp.demand.write|self]
+PASSED tests/test_role_opportunity_manager.py::test_allowed_permission_returns_200[opp.match.write|self]
+PASSED tests/test_role_opportunity_manager.py::test_allowed_permission_returns_200[event.read|site]
+PASSED tests/test_role_opportunity_manager.py::test_allowed_permission_returns_200[ai.assistant.use|self]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_returns_403[opp.assign]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_returns_403[crm.member.read]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_returns_403[crm.member.write]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_returns_403[crm.contact.read_sensitive]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_returns_403[crm.export]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_returns_403[lead.prospect.read]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_returns_403[lead.prospect.write]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_returns_403[front.visitor.write]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_returns_403[event.manage]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_returns_403[dash.exec.read]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_returns_403[iam.user.read]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_returns_403[sys.config.manage]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_blocks_records_probe[crm.member.read]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_blocks_records_probe[crm.member.write]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_blocks_records_probe[crm.export]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_blocks_records_probe[lead.prospect.write]
+PASSED tests/test_role_opportunity_manager.py::test_denied_permission_blocks_records_probe[front.visitor.write]
+PASSED tests/test_role_opportunity_manager.py::test_demand_read_org_scope_returns_nine_records
+PASSED tests/test_role_opportunity_manager.py::test_match_write_self_scope_returns_only_own_three
+PASSED tests/test_role_opportunity_manager.py::test_patch_peer_record_returns_404_and_leaves_it_untouched
+PASSED tests/test_role_opportunity_manager.py::test_patch_own_record_returns_200
+PASSED tests/test_role_opportunity_manager.py::test_assign_probe_returns_403_with_permission_denied
+PASSED tests/test_role_opportunity_manager.py::test_assign_route_returns_403_with_permission_denied
+PASSED tests/test_role_opportunity_manager.py::test_site_switch_to_b_denies_every_allowed_permission[opp.demand.read|org]
+PASSED tests/test_role_opportunity_manager.py::test_site_switch_to_b_denies_every_allowed_permission[crm.member.read_basic|org]
+PASSED tests/test_role_opportunity_manager.py::test_site_switch_to_b_denies_every_allowed_permission[kb.article.read|org]
+PASSED tests/test_role_opportunity_manager.py::test_site_switch_to_b_denies_every_allowed_permission[opp.demand.write|self]
+PASSED tests/test_role_opportunity_manager.py::test_site_switch_to_b_denies_every_allowed_permission[opp.match.write|self]
+PASSED tests/test_role_opportunity_manager.py::test_site_switch_to_b_denies_every_allowed_permission[event.read|site]
+PASSED tests/test_role_opportunity_manager.py::test_site_switch_to_b_denies_every_allowed_permission[ai.assistant.use|self]
+PASSED tests/test_role_opportunity_manager.py::test_site_b_user_still_has_the_role_at_b[opp.demand.read|org]
+PASSED tests/test_role_opportunity_manager.py::test_site_b_user_still_has_the_role_at_b[crm.member.read_basic|org]
+PASSED tests/test_role_opportunity_manager.py::test_site_b_user_still_has_the_role_at_b[kb.article.read|org]
+PASSED tests/test_role_opportunity_manager.py::test_site_b_user_still_has_the_role_at_b[opp.demand.write|self]
+PASSED tests/test_role_opportunity_manager.py::test_site_b_user_still_has_the_role_at_b[opp.match.write|self]
+PASSED tests/test_role_opportunity_manager.py::test_site_b_user_still_has_the_role_at_b[event.read|site]
+PASSED tests/test_role_opportunity_manager.py::test_site_b_user_still_has_the_role_at_b[ai.assistant.use|self]
+PASSED tests/test_role_opportunity_manager.py::test_real_routes_return_same_counts_as_probe
+PASSED tests/test_suite_sensitivity.py::test_granting_opp_assign_flips_both_probe_and_real_route
+PASSED tests/test_suite_sensitivity.py::test_broadening_event_read_to_org_changes_the_record_set
+PASSED tests/test_suite_sensitivity.py::test_broadening_match_write_to_site_lets_peer_record_be_patched
+PASSED tests/test_suite_sensitivity.py::test_removing_demand_read_makes_the_allow_case_fail
+PASSED tests/test_suite_sensitivity.py::test_tampered_matrix_is_the_one_actually_loaded
+73 passed in 64.24s (0:01:04)
